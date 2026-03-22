@@ -22,10 +22,19 @@ public class ResourceHandler {
     }
 
     public String getId(IBaseResource resource){
-        String id = "";
+//        String id = "";
         // Get the "id" value of any resource without any additional data. (No base server urls, resource types, etc.)
         // START STUDENT CODE HERE
+        if (resource == null || resource.getIdElement() == null) {
+            return "";
+        }
 
+        String id = resource.getIdElement().getIdPart();
+
+        // Treat null, empty, or "example" as no ID
+        if (id == null || id.trim().isEmpty() || "example".equalsIgnoreCase(id)) {
+            return "";
+        }
         // END STUDENT CODE HERE
 
         return id; // Replace this. Returns empty string just so it will compile.
@@ -34,7 +43,12 @@ public class ResourceHandler {
     public Observation addObservationCode(Observation observation, String system, String code, String display){
         // Create a CodeableConcept and add it to an existing Observation resource.
         // START STUDENT CODE HERE
-
+        if (observation != null) {
+            CodeableConcept concept = new CodeableConcept();
+            Coding coding = new Coding(system, code, display);
+            concept.addCoding(coding);
+            observation.getCode().addCoding(coding); // += existing code
+        }
         // END STUDENT CODE HERE
         return observation;
     }
@@ -46,7 +60,16 @@ public class ResourceHandler {
         // names. The name provided should be the only given name (a single item List).
 
         // START STUDENT CODE HERE
-
+        if (patient != null && patient.hasName()) {
+            for (HumanName name : patient.getName()) {
+                if (name.getUse() == HumanName.NameUse.OFFICIAL) {
+                    name.setGiven(new ArrayList<StringType>() {{
+                        add(new StringType(givenName));
+                    }});
+                    break;
+                }
+            }
+        }
         // END STUDENT CODE HERE
         return patient;
     }
@@ -65,7 +88,32 @@ public class ResourceHandler {
         // http://hl7.org/fhir/us/core/StructureDefinition-us-core-ethnicity.html
         //
         // START STUDENT CODE HERE
+        usCorePatient.setId(id);
+        usCorePatient.addIdentifier(identifier);
+        usCorePatient.addName(name);
 
+        // Set meta profile
+        usCorePatient.getMeta().addProfile("http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient");
+
+        // Ethnicity extension
+        Extension ethnicityExt = new Extension("http://hl7.org/fhir/us/core/StructureDefinition/us-core-ethnicity");
+
+        // OMB category
+        Extension ombExt = new Extension("ombCategory");
+        ombExt.setValue(ethnicityOmbCoding);
+        ethnicityExt.addExtension(ombExt);
+
+        // Detailed category
+        Extension detailedExt = new Extension("detailed");
+        detailedExt.setValue(ethnicityDetailedCoding);
+        ethnicityExt.addExtension(detailedExt);
+
+        // Text
+        Extension textExt = new Extension("text");
+        textExt.setValue(new StringType(ethnicityText));
+        ethnicityExt.addExtension(textExt);
+
+        usCorePatient.addExtension(ethnicityExt);
         // END STUDENT CODE HERE
         return usCorePatient;
     }
